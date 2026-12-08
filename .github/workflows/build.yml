@@ -1,0 +1,53 @@
+name: Сборка Диктофона (Windows 7-11)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build & Package Portable ZIP
+    runs-on: windows-latest
+
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v4
+
+      - name: Установка .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Восстановление зависимостей (NuGet)
+        run: dotnet restore Diktofon.sln
+
+      - name: Сборка Release
+        run: dotnet build Diktofon.sln --configuration Release --no-restore
+
+      - name: Упаковка портативной сборки
+        shell: pwsh
+        run: |
+          $outDir = "src/Diktofon/bin/Release/net48"
+          $zipName = "Diktofon-Win7-11-Portable.zip"
+          if (Test-Path $zipName) { Remove-Item $zipName -Force }
+          Compress-Archive -Path "$outDir/*" -DestinationPath $zipName
+
+      - name: Загрузка артефакта сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diktofon-Win7-11-Portable
+          path: Diktofon-Win7-11-Portable.zip
+
+      - name: Публикация GitHub Release (по тегу v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Diktofon-Win7-11-Portable.zip
+          generate_release_notes: true
